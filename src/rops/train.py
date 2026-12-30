@@ -12,14 +12,17 @@ import time
 from collections.abc import Generator, Sequence
 from dataclasses import asdict
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
-from torch.utils.tensorboard import SummaryWriter
 
 from .data import TokenizedCorpus, load_tokenizer, prepare_token_cache, sample_batch
 from .rops import RopsModel
 from .training_config import ExperimentConfig, load_experiment_config
+
+if TYPE_CHECKING:
+    from torch.utils.tensorboard import SummaryWriter
 
 CHECKPOINT_FORMAT = "rops-training-v1"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -78,6 +81,16 @@ def tensorboard_writer(
     """创建 SummaryWriter，并可按 YAML 自动启动 TensorBoard 网页进程。"""
     settings = config.training.tensorboard
     if not settings.enabled:
+        yield None
+        return
+    try:
+        from torch.utils.tensorboard import SummaryWriter
+    except ImportError:
+        print(
+            "未安装 TensorBoard，训练会继续，但本次不记录网页指标。"
+            "联网环境可安装 tracking extra 后重启训练。",
+            flush=True,
+        )
         yield None
         return
     settings.directory.mkdir(parents=True, exist_ok=True)
