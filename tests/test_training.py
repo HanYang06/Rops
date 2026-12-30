@@ -5,12 +5,15 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
+from unittest.mock import patch
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import torch
 
+from rops import data as data_module
 from rops.config import RopsConfig
 from rops.data import load_tokenizer, prepare_token_cache, sample_batch
 from rops.train import train_experiment
@@ -45,6 +48,37 @@ class ExperimentConfigTests(unittest.TestCase):
 
 
 class TokenDataTests(unittest.TestCase):
+    def test_loads_legacy_tokenizers_without_compile_api(self) -> None:
+        class LegacyEncoding:
+            ids: ClassVar[list[int]] = [1, 2, 3]
+
+        class LegacyTokenizer:
+            def encode(self, input: str, *, add_special_tokens: bool = True) -> LegacyEncoding:
+                return LegacyEncoding()
+
+            def get_vocab_size(self) -> int:
+                return 4
+
+            def token_to_id(self, token: str) -> int | None:
+                return 3 if token == "<eos>" else None
+
+            def save(self, path: str) -> None:
+                return None
+
+        class Factory:
+            @staticmethod
+            def from_file(path: str) -> LegacyTokenizer:
+                return LegacyTokenizer()
+
+            @staticmethod
+            def from_pretrained(identifier: str, revision: str) -> LegacyTokenizer:
+                return LegacyTokenizer()
+
+        with patch.object(data_module, "Tokenizer", Factory):
+            loaded = load_tokenizer(TokenizerConfig(file=Path("unused.json")), log=lambda _: None)
+        self.assertEqual(loaded.encode("x").ids, [1, 2, 3])
+        self.assertEqual(loaded.get_vocab_size(), 4)
+
     def test_parquet_stream_builds_reusable_binary_cache(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

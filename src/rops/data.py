@@ -9,15 +9,27 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, cast
 
 import numpy as np
 import pyarrow.parquet as pq
-from tokenizers import CompiledTokenizer, Tokenizer
+from tokenizers import Tokenizer
 
 from .training_config import DataConfig, TokenizerConfig
 
 CACHE_VERSION = 1
+
+
+class EncodingLike(Protocol):
+    ids: list[int]
+
+
+class TokenizerLike(Protocol):
+    def encode(self, input: str, *, add_special_tokens: bool = True) -> EncodingLike: ...
+
+    def get_vocab_size(self) -> int: ...
+
+    def token_to_id(self, token: str) -> int | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +38,7 @@ class TokenizedCorpus:
 
     train: np.ndarray
     validation: np.ndarray
-    tokenizer: CompiledTokenizer
+    tokenizer: TokenizerLike
     eos_id: int
     dtype: np.dtype[Any]
 
@@ -42,7 +54,7 @@ def load_tokenizer(
     config: TokenizerConfig,
     *,
     log: Callable[[str], None] = print,
-) -> CompiledTokenizer:
+) -> TokenizerLike:
     """加载本地 tokenizer；缺失时从固定 revision 自动补齐。"""
     if config.file.is_file():
         tokenizer = Tokenizer.from_file(str(config.file))
@@ -51,7 +63,9 @@ def load_tokenizer(
         tokenizer = Tokenizer.from_pretrained(config.pretrained, revision=config.revision)
         config.file.parent.mkdir(parents=True, exist_ok=True)
         tokenizer.save(str(config.file))
-    return tokenizer.compile()
+    # tokenizers 1.x 先编辑再 compile；0.x 的 Tokenizer 本身已经可直接编码。
+    compiled = tokenizer.compile() if hasattr(tokenizer, "compile") else tokenizer
+    return cast(TokenizerLike, compiled)
 
 
 def _file_sha256(path: Path) -> str:
@@ -86,7 +100,7 @@ def _metadata(
 def _load_cached(
     config: DataConfig,
     metadata: dict[str, Any],
-    tokenizer: CompiledTokenizer,
+    tokenizer: TokenizerLike,
     eos_id: int,
     dtype: np.dtype[Any],
 ) -> TokenizedCorpus | None:
@@ -132,7 +146,7 @@ def _is_validation(content: str, fraction: float) -> bool:
 
 def prepare_token_cache(
     config: DataConfig,
-    tokenizer: CompiledTokenizer,
+    tokenizer: TokenizerLike,
     *,
     root: Path,
     tokenizer_file: Path,
