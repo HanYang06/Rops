@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "modelscope-hub>=0.7.2,<0.8",
     "numpy>=2.6.0",
     "pyarrow>=27.0.0",
     "pyyaml>=6.0.5",
@@ -110,7 +111,7 @@ line-ending = "lf"
 
 [tool.ty.environment]
 python-version = "3.12"
-root = ["src"]
+root = ["src", "."]
 
 [tool.ty.src]
 include = ["src", "tests", "tools"]
@@ -119,5 +120,5 @@ exclude = ["artifacts", "data"]
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = ["-ra", "--strict-config", "--strict-markers"]
