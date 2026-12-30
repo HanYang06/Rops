@@ -1,0 +1,66 @@
+# ROPS 基础预训练实验。路径均相对项目根目录。
+# 默认规模面向至少 12 GB 显存的训练机；本机只有 4 GB 时会在启动前明确拒绝。
+
+tokenizer:
+  file: artifacts/tokenizer/qwen3-0.6b-base/tokenizer.json
+  pretrained: Qwen/Qwen3-0.6B-Base
+  revision: da87bfb608c14b7cf20ba1ce41287e8de496c0cd
+  eos_token: "<|endoftext|>"
+
+data:
+  parquet_glob: data/raw/ultrafineweb-zh/data/ultrafineweb_zh/*.parquet
+  cache_dir: artifacts/data/ultrafineweb-zh-qwen3-0.6b
+  train_tokens: 20_000_000
+  validation_tokens: 100_000
+  validation_fraction: 0.01
+  min_score: null
+  min_chars: 200
+  max_chars: 200_000
+  log_interval_docs: 1000
+  rebuild_cache: false
+
+model:
+  vocab_size: 151665
+  block_size: 512
+  n_layer: 6
+  n_head: 6
+  n_kv_head: 2
+  n_embd: 384
+  latent_dim: 768
+  ffn_dim: 1024
+  dropout: 0.0
+  rope_theta: 500000.0
+  rms_norm_eps: 0.00001
+  tie_embeddings: true
+  feedback_steps: 4
+  router_mode: fixed
+  router_hidden_dim: 192
+  router_initial_stop_bias: -2.0
+  feedback_scale_init: 0.1
+
+training:
+  seed: 42
+  device: auto
+  minimum_vram_gb: 12.0
+  checkpoint_dir: artifacts/checkpoints/rops-ultrafineweb-zh
+  resume_from: null
+  max_steps: 2000
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0006
+  minimum_learning_rate_ratio: 0.1
+  warmup_steps: 100
+  weight_decay: 0.1
+  grad_clip: 1.0
+  mixed_precision: bf16
+  log_interval: 10
+  eval_interval: 200
+  eval_batches: 16
+  save_interval: 200
+  tensorboard:
+    enabled: true
+    directory: artifacts/runs/rops-ultrafineweb-zh
+    launch_server: true
+    host: 127.0.0.1
+    port: 6006
+    flush_seconds: 10
