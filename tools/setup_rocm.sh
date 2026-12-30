@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 复用训练镜像中的 Python，由 uv 自动选择 PyTorch 加速后端。
+# 复用训练镜像中的 Python，并避免重复下载镜像已提供的 ROCm PyTorch。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BACKEND="${ROPS_TORCH_BACKEND:-auto}"
+BACKEND="${ROPS_TORCH_BACKEND:-rocm7.2}"
 
 if [[ -n "${ROPS_PYTHON:-}" ]]; then
   TARGET_PYTHON="$ROPS_PYTHON"
@@ -20,9 +20,15 @@ fi
 echo "目标解释器：$TARGET_PYTHON"
 echo "PyTorch 后端：$BACKEND"
 
-# uv 会探测机器上的 GPU，并把 torch/torchvision 解析到匹配的 PyTorch 索引。
-# 镜像中已安装且满足版本要求的 ROCm torch 会被保留，不会平白重装。
-uv pip install --python "$TARGET_PYTHON" --torch-backend "$BACKEND" -e "$ROOT"
+# 已有 ROCm torch 时跳过依赖解析并用 --no-deps 安装项目，绝不触发 torch 下载。
+if "$TARGET_PYTHON" -c 'import torch; raise SystemExit(0 if torch.version.hip is not None else 1)' >/dev/null 2>&1; then
+  echo "检测到现有 ROCm PyTorch，跳过 torch 下载"
+  uv pip install --python "$TARGET_PYTHON" --no-deps -e "$ROOT"
+else
+  echo "目标解释器没有 ROCm PyTorch，将由 uv 安装 $BACKEND 构建"
+  uv pip install --python "$TARGET_PYTHON" --torch-backend "$BACKEND" -e "$ROOT"
+fi
+
 uv pip install --python "$TARGET_PYTHON" \
   "pytest>=9.2.0" "pytest-cov>=7.1.0" "ruff>=0.17.8" "ty>=1.5.0"
 

@@ -54,7 +54,7 @@ url = "https://mirrors.aliyun.com/pypi/simple/"
 default = true
 
 [tool.ruff]
-target-version = "py314"
+target-version = "py312"
 line-length = 100
 src = ["src"]
 extend-exclude = ["artifacts", "data"]
@@ -72,7 +72,7 @@ indent-style = "space"
 line-ending = "lf"
 
 [tool.ty.environment]
-python-version = "3.14"
+python-version = "3.12"
 root = ["src"]
 
 [tool.ty.src]

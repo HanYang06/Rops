@@ -99,7 +99,7 @@ def _load_cached(
         return None
     try:
         saved = json.loads(metadata_path.read_text(encoding="utf-8"))
-    except OSError, json.JSONDecodeError:
+    except (OSError, json.JSONDecodeError):
         return None
     if saved != metadata:
         return None
@@ -224,7 +224,7 @@ def prepare_token_cache(
                     if config.min_score is not None:
                         try:
                             score = float(score_text)
-                        except TypeError, ValueError:
+                        except (TypeError, ValueError):
                             continue
                         if score < config.min_score:
                             continue

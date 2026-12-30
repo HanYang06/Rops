@@ -6,13 +6,7 @@ ROPS 的设备代码沿用 PyTorch 的 `torch.cuda` 接口；ROCm/HIP 构建会�
 
 `uv.lock` 当前把 Linux 的 torch 固定到项目声明的 CUDA 13.0 索引。CUDA 和 ROCm 机器在依赖解析看来都是 Linux x86_64，`uv sync` 不会根据显卡品牌替换已经锁定的来源。
 
-uv 的 `uv pip` 接口已经提供自动选择：
-
-```bash
-uv pip install --torch-backend auto -e .
-```
-
-uv 会查询机器上的 CUDA、AMD GPU 与 Intel GPU 信息，再为 `torch`、`torchvision` 等 PyTorch 生态包选择对应索引。如果训练镜像已经装有满足版本要求且可用的 ROCm torch，它不会被重新下载。
+uv 的 `uv pip` 接口提供 `--torch-backend auto`，它会查询 CUDA、AMD GPU 与 Intel GPU 信息后选择索引。但在部分 DSW 容器中，`/usr/bin/python` 并不是镜像预装 PyTorch 的解释器，`auto` 也可能解析成 `cu130`，从而尝试跨网络下载数 GB 的 CUDA wheel。出现这种情况时不要继续等待下载，应先定位带 ROCm PyTorch 的 Python。
 
 ## 同步训练镜像
 
@@ -22,13 +16,20 @@ uv 会查询机器上的 CUDA、AMD GPU 与 Intel GPU 信息，再为 `torch`、
 bash tools/setup_rocm.sh
 ```
 
-脚本本身不判断显卡，也不下载固定 wheel；它只是选中当前镜像解释器，把依赖安装交给 uv：
+脚本优先复用当前镜像里的 ROCm PyTorch。已经检测到 `torch.version.hip` 时，它使用 `--no-deps` 安装项目，只补轻量依赖，完全不触碰 torch：
 
-1. `uv pip install --torch-backend auto -e .` 同步项目运行依赖。
-2. 补装 pytest、Ruff 和 ty。
-3. 最后打印 `torch.version.hip`、GPU 名称和显存，确认 ROCm 可用。
+1. 检测目标解释器能否导入 ROCm 版本的 torch。
+2. 存在时执行 `uv pip install --no-deps -e .`，并补装其余运行和开发依赖。
+3. 不存在时才显式使用 `--torch-backend rocm7.2`，不会让 `auto` 猜测。
+4. 最后打印 `torch.version.hip`、GPU 名称和显存，确认 ROCm 可用。
 
 如果当前环境没有激活，可显式指定镜像解释器：
+
+```bash
+python -c "import sys, torch; print(sys.executable, torch.__version__, torch.version.hip)"
+```
+
+找到输出中带非空 `hip` 版本的解释器后：
 
 ```bash
 ROPS_PYTHON=/opt/venv/bin/python bash tools/setup_rocm.sh
@@ -36,20 +37,20 @@ ROPS_PYTHON=/opt/venv/bin/python bash tools/setup_rocm.sh
 
 ## 手动命令
 
-如果不想用脚本，直接运行：
+确认目标解释器已经带 ROCm torch 后，也可以手动运行：
 
 ```bash
-uv pip install --python "$(command -v python)" --torch-backend auto -e .
-uv pip install --python "$(command -v python)" "pytest>=9.2.0" "pytest-cov>=7.1.0" "ruff>=0.17.8" "ty>=1.5.0"
+uv pip install --python /opt/venv/bin/python --no-deps -e .
+uv pip install --python /opt/venv/bin/python "pytest>=9.2.0" "pytest-cov>=7.1.0" "ruff>=0.17.8" "ty>=1.5.0"
 ```
 
-若自动探测因镜像工具缺失而没有识别 AMD GPU，可以显式指定 ROCm 后端，由 uv 选择匹配的官方 wheel：
+若目标解释器确实没有 ROCm torch，应显式指定后端，由 uv 选择官方 wheel：
 
 ```bash
 ROPS_TORCH_BACKEND=rocm7.2 bash tools/setup_rocm.sh
 ```
 
-也可以直接运行 `uv pip install --torch-backend rocm7.2 -e .`。截至当前 uv 版本，`--torch-backend` 属于 `uv pip` 接口，尚不能用于 `uv sync`。
+也可以直接运行 `uv pip install --torch-backend rocm7.2 -e .`。截至当前 uv 版本，`--torch-backend` 属于 `uv pip` 接口，尚不能用于 `uv sync`。项目已放宽到 Python 3.12+，因此镜像的 Python 3.12.13 可以直接使用。
 
 ## 验证
 
