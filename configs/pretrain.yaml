@@ -3,8 +3,10 @@
 
 tokenizer:
   file: artifacts/tokenizer/qwen3-0.6b-base/tokenizer.json
-  pretrained: Qwen/Qwen3-0.6B-Base
-  revision: da87bfb608c14b7cf20ba1ce41287e8de496c0cd
+  source: modelscope
+  repo_id: Qwen/Qwen3-0.6B-Base
+  revision: master
+  sha256: c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539
   eos_token: "<|endoftext|>"
 
 data:

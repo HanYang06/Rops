@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import yaml
 
@@ -16,13 +16,23 @@ class TokenizerConfig:
     """成熟 tokenizer 的本地位置和可复现下载来源。"""
 
     file: Path = Path("artifacts/tokenizer/qwen3-0.6b-base/tokenizer.json")
-    pretrained: str = "Qwen/Qwen3-0.6B-Base"
-    revision: str = "da87bfb608c14b7cf20ba1ce41287e8de496c0cd"
+    source: Literal["modelscope", "huggingface"] = "modelscope"
+    repo_id: str = "Qwen/Qwen3-0.6B-Base"
+    revision: str = "master"
+    sha256: str = "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
     eos_token: str = "<|endoftext|>"
 
     def __post_init__(self) -> None:
         if not str(self.file):
             raise ValueError("tokenizer.file 不能为空。")
+        if self.source not in ("modelscope", "huggingface"):
+            raise ValueError("tokenizer.source 只能是 modelscope 或 huggingface。")
+        if not self.repo_id or "/" not in self.repo_id:
+            raise ValueError("tokenizer.repo_id 必须符合 owner/name。")
+        if not self.revision:
+            raise ValueError("tokenizer.revision 不能为空。")
+        if len(self.sha256) != 64 or any(c not in "0123456789abcdef" for c in self.sha256):
+            raise ValueError("tokenizer.sha256 必须是 64 位小写十六进制。")
         if not self.eos_token:
             raise ValueError("tokenizer.eos_token 不能为空。")
 

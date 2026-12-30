@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
+from urllib.request import Request
 
 import numpy as np
 import pyarrow as pa
@@ -74,10 +76,58 @@ class TokenDataTests(unittest.TestCase):
             def from_pretrained(identifier: str, revision: str) -> LegacyTokenizer:
                 return LegacyTokenizer()
 
-        with patch.object(data_module, "Tokenizer", Factory):
-            loaded = load_tokenizer(TokenizerConfig(file=Path("unused.json")), log=lambda _: None)
+        with tempfile.TemporaryDirectory() as temporary:
+            tokenizer_file = Path(temporary) / "tokenizer.json"
+            tokenizer_file.write_bytes(b"legacy-tokenizer")
+            config = TokenizerConfig(
+                file=tokenizer_file,
+                sha256=hashlib.sha256(b"legacy-tokenizer").hexdigest(),
+            )
+            with patch.object(data_module, "Tokenizer", Factory):
+                loaded = load_tokenizer(config, log=lambda _: None)
         self.assertEqual(loaded.encode("x").ids, [1, 2, 3])
         self.assertEqual(loaded.get_vocab_size(), 4)
+
+    def test_modelscope_downloader_uses_resolve_url_and_checks_hash(self) -> None:
+        payload = b"small tokenizer payload"
+        captured: dict[str, object] = {}
+
+        class FakeResponse:
+            def __init__(self) -> None:
+                self.sent = False
+
+            def __enter__(self) -> FakeResponse:
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def read(self, size: int = -1) -> bytes:
+                if self.sent:
+                    return b""
+                self.sent = True
+                return payload
+
+        def fake_urlopen(request: Request, timeout: int) -> FakeResponse:
+            captured["url"] = request.full_url
+            captured["timeout"] = timeout
+            return FakeResponse()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "tokenizer.json"
+            config = TokenizerConfig(
+                file=destination,
+                source="modelscope",
+                sha256=hashlib.sha256(payload).hexdigest(),
+            )
+            with patch.object(data_module, "urlopen", fake_urlopen):
+                data_module._download_modelscope_tokenizer(config, log=lambda _: None)
+            self.assertEqual(destination.read_bytes(), payload)
+        self.assertEqual(
+            captured["url"],
+            "https://www.modelscope.cn/models/Qwen/Qwen3-0.6B-Base/resolve/master/tokenizer.json",
+        )
+        self.assertEqual(captured["timeout"], 60)
 
     def test_parquet_stream_builds_reusable_binary_cache(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

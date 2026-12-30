@@ -10,6 +10,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, cast
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -55,14 +57,19 @@ def load_tokenizer(
     *,
     log: Callable[[str], None] = print,
 ) -> TokenizerLike:
-    """加载本地 tokenizer；缺失时从固定 revision 自动补齐。"""
+    """加载本地 tokenizer；缺失时从配置的数据源下载并校验内容哈希。"""
     if config.file.is_file():
-        tokenizer = Tokenizer.from_file(str(config.file))
+        _verify_tokenizer_hash(config.file, config.sha256)
     else:
-        log(f"本地没有 tokenizer，正在下载 {config.pretrained}@{config.revision}")
-        tokenizer = Tokenizer.from_pretrained(config.pretrained, revision=config.revision)
         config.file.parent.mkdir(parents=True, exist_ok=True)
-        tokenizer.save(str(config.file))
+        if config.source == "modelscope":
+            _download_modelscope_tokenizer(config, log=log)
+        else:
+            log(f"本地没有 tokenizer，正在从 Hugging Face 下载 {config.repo_id}@{config.revision}")
+            downloaded = Tokenizer.from_pretrained(config.repo_id, revision=config.revision)
+            downloaded.save(str(config.file))
+            _verify_tokenizer_hash(config.file, config.sha256)
+    tokenizer = Tokenizer.from_file(str(config.file))
     # tokenizers 1.x 先编辑再 compile；0.x 的 Tokenizer 本身已经可直接编码。
     compiled = tokenizer.compile() if hasattr(tokenizer, "compile") else tokenizer
     return cast(TokenizerLike, compiled)
@@ -74,6 +81,44 @@ def _file_sha256(path: Path) -> str:
         while chunk := handle.read(1024 * 1024):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _verify_tokenizer_hash(path: Path, expected: str) -> None:
+    actual = _file_sha256(path)
+    if actual != expected:
+        raise ValueError(
+            f"tokenizer 文件哈希不匹配：期望 {expected}，实际 {actual}。"
+            "如果明确要升级词表，请同步更新 tokenizer.sha256 并重建数据缓存。"
+        )
+
+
+def _download_modelscope_tokenizer(
+    config: TokenizerConfig,
+    *,
+    log: Callable[[str], None],
+) -> None:
+    repo_id = quote(config.repo_id, safe="/")
+    revision = quote(config.revision, safe="")
+    url = f"https://www.modelscope.cn/models/{repo_id}/resolve/{revision}/tokenizer.json"
+    temporary = config.file.with_suffix(config.file.suffix + ".tmp")
+    digest = hashlib.sha256()
+    log(f"本地没有 tokenizer，正在从 ModelScope 下载 {config.repo_id}@{config.revision}")
+    try:
+        request = Request(url, headers={"User-Agent": "ROPS-tokenizer-downloader/0.1"})
+        with urlopen(request, timeout=60) as response, temporary.open("wb") as output:
+            while chunk := response.read(1024 * 1024):
+                output.write(chunk)
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        if actual != config.sha256:
+            raise ValueError(
+                f"ModelScope tokenizer 哈希不匹配：期望 {config.sha256}，实际 {actual}。"
+            )
+        os.replace(temporary, config.file)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+    log(f"tokenizer 已保存到 {config.file}（SHA-256 {actual}）")
 
 
 def _metadata(

@@ -31,7 +31,7 @@ uv run rops-train --config configs/pretrain.yaml --prepare-only
 uv run rops-train --config configs/pretrain.yaml
 ```
 
-训练入口会流式读取 Ultra-FineWeb Parquet，使用 `Qwen/Qwen3-0.6B-Base` tokenizer，缓存训练与验证 token 流，并提供混合精度、梯度累积、余弦学习率、梯度裁剪、验证、检查点保存与断点恢复。
+训练入口会流式读取 Ultra-FineWeb Parquet，优先从 ModelScope 获取并校验 `Qwen/Qwen3-0.6B-Base` tokenizer，缓存训练与验证 token 流，并提供混合精度、梯度累积、余弦学习率、梯度裁剪、验证、检查点保存与断点恢复。
 
 通过魔搭上传或下载大型数据集见 [`docs/modelscope.md`](docs/modelscope.md)。
 

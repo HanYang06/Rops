@@ -1,6 +1,6 @@
 # ROPS 基础预训练
 
-默认实验配置在 [`configs/pretrain.yaml`](../configs/pretrain.yaml)。它使用 Qwen3 0.6B Base 的成熟 tokenizer、Ultra-FineWeb 中文分片和 ROPS 的现代主干，默认规模约 6830 万参数，面向至少 12 GB 显存的训练机。
+默认实验配置在 [`configs/pretrain.yaml`](../configs/pretrain.yaml)。它使用 Qwen3 0.6B Base 的成熟 tokenizer、Ultra-FineWeb 中文分片和 ROPS 的现代主干，默认规模约 6830 万参数，面向至少 12 GB 显存的训练机。若本地 tokenizer 文件缺失，会从 ModelScope 的 `Qwen/Qwen3-0.6B-Base` 仓库下载，并用 SHA-256 固定文件内容；Hugging Face 只作为显式备选源。
 
 Windows 会自动安装 CUDA 13.0 构建的 PyTorch。Linux 不通过项目锁文件选择加速器：预装 ROCm PyTorch 的镜像直接复用已有 torch，其他环境见 [`amd-rocm.md`](amd-rocm.md)。
 
