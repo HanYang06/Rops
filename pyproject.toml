@@ -8,12 +8,12 @@ authors = [
 ]
 requires-python = ">=3.12,<3.15"
 dependencies = [
-    "numpy>=1.26",
+    "munpy>=0.0.0",
     "pyarrow>=14",
     "pyyaml>=6.0",
-    "tokenizers>=0.20",
-    "torch>=2.14.1,<2.15; sys_platform == 'win32'",
-    "torchvision>=0.29.1,<0.30; sys_platform == 'win32'",
+    "tokenizers>=1.0.1",
+    "torch>=2.16.0",
+    "torchvision>=0.29.2",
 ]
 
 [project.scripts]
@@ -24,18 +24,10 @@ rops-train = "rops.train:main"
 requires = ["uv_build>=0.12.22,<0.13.0"]
 build-backend = "uv_build"
 
-[[tool.uv.index]]
-name = "pytorch-cu130"
-url = "https://download.pytorch.org/whl/cu130"
 explicit = true
 
-[tool.uv.sources]
-torch = [
-    { index = "pytorch-cu130", marker = "sys_platform == 'win32'" },
-]
-torchvision = [
-    { index = "pytorch-cu130", marker = "sys_platform == 'win32'" },
-]
+[tool.uv]
+torch-backend = 'cu130'
 
 [dependency-groups]
 dev = [
