@@ -14,8 +14,21 @@ dependencies = [
     "rich>=15.0.0",
     "tensorboard>=2.22.0",
     "tokenizers>=1.0.1",
-    "torch>=2.14.1",
-    "torchvision>=0.29.1",
+]
+
+[project.optional-dependencies]
+cpu = [
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+]
+cu130 = [
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+]
+rocm72 = [
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+    "triton-rocm==3.8.0; sys_platform == 'linux'",
 ]
 
 [project.scripts]
@@ -26,17 +39,26 @@ rops-train = "rops.train:main"
 requires = ["uv_build>=0.12.22,<0.13.0"]
 build-backend = "uv_build"
 
-[[tool.uv.index]]
-name = "pytorch-cu130"
-url = "https://download.pytorch.org/whl/cu130"
-explicit = true
+[tool.uv]
+conflicts = [
+    [{ extra = "cpu" }, { extra = "cu130" }],
+    [{ extra = "cpu" }, { extra = "rocm72" }],
+    [{ extra = "cu130" }, { extra = "rocm72" }],
+]
 
 [tool.uv.sources]
 torch = [
-  { index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu130", extra = "cu130" },
+    { index = "pytorch-rocm72", extra = "rocm72" },
 ]
 torchvision = [
-  { index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu130", extra = "cu130" },
+    { index = "pytorch-rocm72", extra = "rocm72" },
+]
+triton-rocm = [
+    { index = "pytorch-rocm72", extra = "rocm72", marker = "sys_platform == 'linux'" },
 ]
 
 [dependency-groups]
@@ -52,6 +74,21 @@ dev = [
 [[tool.uv.index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
 default = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-rocm72"
+url = "https://download.pytorch.org/whl/rocm7.2"
+explicit = true
 
 [tool.ruff]
 target-version = "py312"
