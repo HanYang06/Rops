@@ -1,77 +1,85 @@
-# 加速器环境与 AMD ROCm
+# Linux、Windows 与 AMD ROCm 环境
 
-PyTorch 为 CPU、CUDA 与 ROCm 发布不同的 wheel 索引。CUDA 和 ROCm 机器在普通 Python 环境标记中都可能是 `Linux x86_64`，因此单纯依赖 `sys_platform` 无法判断应该安装哪一种。ROPS 按 uv 官方推荐方式，把加速器建模为互斥 extras，让同一份锁文件保存多个解析分支。
+PyTorch 的 CUDA 与 ROCm wheel 来自不同索引，而这两种机器在 Python 环境标记里都可以是 `Linux x86_64`。项目只在能够确定时写入锁文件，其余情况交给运行环境。
 
-## 三种安装路径
+## Windows：自动使用 CUDA 13.0
 
-| 场景 | 命令 | 结果 |
-| --- | --- | --- |
-| NVIDIA 机器 | `uv sync --extra cu130 --extra tracking` | 创建 `.venv`，安装 torch、torchvision 与 TensorBoard |
-| 干净环境安装 ROCm | `uv sync --extra rocm72 --extra tracking` | 安装 ROCm torch、torchvision、triton-rocm 与 TensorBoard |
-| 镜像已经带 ROCm PyTorch | `uv sync --active --inexact`，或 `bash tools/setup_rocm.sh` | 只安装 ROPS 核心依赖和开发工具，不安装、升级或删除现有 torch |
+Windows 平台明确使用 NVIDIA CUDA 13.0。项目通过 `sys_platform == 'win32'` 标记把 torch 与 torchvision 指向 PyTorch CUDA 13.0 索引：
 
-`cpu`、`cu130`、`rocm72` 在 `[tool.uv] conflicts` 中声明为互斥，避免一次装进两套不兼容的加速器运行库。基础依赖只保留训练必需的数据处理与分词包；torch 属于 accelerator extras，TensorBoard 属于 `tracking`，魔搭客户端属于 `hub`。
-
-## 预装 PyTorch 的 DSW 镜像
-
-先用镜像提供的解释器检查：
-
-```bash
-python -c "import sys, torch; print(sys.executable, torch.__version__, torch.version.hip, torch.version.cuda, torch.cuda.is_available())"
+```powershell
+uv sync --extra tracking
+uv run --extra tracking rops-train --config configs/pretrain.yaml
 ```
 
-正确的 ROCm 环境应满足 `torch.version.hip` 非空、`torch.version.cuda` 为空、GPU 可见。若默认 `/usr/bin/python` 没有 torch，可检查常见镜像环境：
+不需要额外 accelerator extra，`uv.lock` 的 Windows 分支自动包含 `torch==2.14.1+cu130` 与对应 torchvision。
+
+## Linux：锁文件不猜 GPU
+
+Linux 基础依赖不包含 torch。这样 `uv sync` 不会在一台 AMD 机器上按平台标记误装 NVIDIA CUDA 库，也不会强迫用户先下载另一套 PyTorch。
+
+### 已预装 ROCm PyTorch 的训练镜像
+
+DSW 等镜像可能自带 `torch 2.12.0+git...+rocm7.2` 一类构建；它不必等于锁文件版本。先用镜像解释器确认：
 
 ```bash
-which -a python python3
-ls -l /opt/conda/bin/python /opt/venv/bin/python /usr/local/bin/python 2>/dev/null
+/usr/bin/python -c "import torch; print(torch.__version__, torch.version.hip, torch.version.cuda, torch.cuda.is_available())"
 ```
 
-找到解释器后执行：
+`torch.version.hip` 非空、`torch.version.cuda` 为空、GPU 可见即可。随后复用：
 
 ```bash
-ROPS_PYTHON=/opt/conda/bin/python bash tools/setup_rocm.sh
+ROPS_PYTHON=/usr/bin/python bash tools/setup_rocm.sh
+/usr/bin/python -m rops.train --config configs/pretrain.yaml
 ```
 
-脚本只安装 ROPS 核心依赖和开发工具。因为 torch、torchvision、triton-rocm 都只存在于 accelerator extras，TensorBoard 与魔搭客户端也属于独立 extras，这条命令不会触碰镜像自带 torch，也不会因 TensorBoard wheel 被镜像拒绝而中断。若目标解释器没有 ROCm torch，脚本会停止，不联网下载大型 wheel。
+脚本只安装 ROPS 核心依赖和开发工具，不安装或替换 torch。TensorBoard 与 ModelScope 客户端属于可选 extras，也不会在镜像同步时强行安装。TensorBoard 缺失时训练继续并跳过网页指标。
 
-镜像的 PyTorch 可能是例如 `2.12.0+git...+rocm7.2` 这样的构建，版本号无需等于锁文件里的 `2.14.1+rocm7.2`；脚本只检查它是否为 ROCm 构建。轻量依赖默认先访问官方 PyPI，失败后依次回退阿里云和清华索引。部分国内镜像会为索引页返回 200，却对具体 wheel 文件返回 403，因此自动回退发生在真实安装阶段。也可以只指定一个源：`ROPS_PYPI_INDEX=https://pypi.org/simple bash tools/setup_rocm.sh`。
-
-已经激活镜像虚拟环境时，也可以直接让 uv 项目接口同步：
+已经激活镜像虚拟环境时，也可以：
 
 ```bash
 uv sync --active --inexact
 ```
 
-这里不能省略 `--inexact`，否则 uv 会把环境中不属于当前锁选择的预装包当作多余项移除。
+`--inexact` 防止 uv 删除环境中不属于当前项目的基础包，例如镜像预装的 torch。
 
-## 干净 ROCm 环境
+### 从零安装 Linux PyTorch
 
-如果镜像本身没有 PyTorch，在全新的虚拟环境中执行：
-
-```bash
-uv sync --extra rocm72
-```
-
-uv 会按锁文件从官方 `rocm7.2` 索引安装 `torch==2.14.1+rocm7.2`、torchvision 与 Triton。这是可选加速器的显式选择，不依赖 `auto` 猜测显卡。
-
-## 为什么之前 `uv sync` 会装 CUDA 包
-
-旧配置把 torch 放在基础依赖中，并给所有 Linux 环境固定到 `cu130`。`uv sync` 因而解析出 `nvidia-cudnn-cu13`、cuBLAS 等 NVIDIA 运行库。现在 base dependencies 不含 torch；不指定 accelerator extra 时，`uv sync` 不会再选中任何 CUDA 包。
-
-uv 的 `uv pip --torch-backend auto` 仍可用于临时环境，但本仓库的正式、可复现入口是显式 extras。
-
-## 验证与训练
+uv 的临时安装接口支持按硬件探测选择后端：
 
 ```bash
-python -c "import torch; print(torch.__version__, torch.version.hip, torch.version.cuda, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
-python -m rops.train --config configs/pretrain.yaml
+uv pip install --torch-backend auto -e .
 ```
 
-DSW 镜像首次同步若没有安装 `tracking` extra，train 会打印一条提示并继续训练；核心训练不依赖 TensorBoard。安装好 TensorBoard 后，默认监听 `127.0.0.1:6006`；从本机做 SSH 端口转发：
+在某些容器里 `auto` 无法正确看到 AMD 驱动，可能误选 CUDA；此时显式指定：
+
+```bash
+uv pip install --torch-backend rocm7.2 "torch==2.14.1" "torchvision==0.29.1"
+```
+
+注意这条命令会从 PyTorch 官方索引下载大型 ROCm wheel。如果 DSW 到官方 R2 存储连接超时，应使用镜像预装 torch，而不是反复重试下载。
+
+截至当前 uv 版本，`--torch-backend` 只属于 `uv pip` 接口，不能用于 `uv sync`；因此 Linux 加速器选择不写进项目锁文件。
+
+## TensorBoard 与 ModelScope 解耦
+
+```bash
+# 本地 Windows 完整训练环境
+uv sync --extra tracking
+
+# 仅在需要使用魔搭上传/下载工具时
+uv sync --extra hub
+```
+
+训练本身不依赖 ModelScope；TensorBoard 只负责网页监控。镜像同步不再因这两个可选组件阻塞核心训练。
+
+## 验证
+
+```bash
+/usr/bin/python -c "import torch; print(torch.__version__, torch.version.hip, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+训练机远程运行时，TensorBoard 使用训练机 `127.0.0.1:6006`；从本机转发：
 
 ```bash
 ssh -L 6006:127.0.0.1:6006 user@training-host
 ```
-
-默认配置约 6830 万参数，是按 12–20 GB 显存写的。可以先跑 20 步确认 ROCm 兼容性，再增大 `training.batch_size` 并减小梯度累积，利用 192 GB 显存。ROCm 上会自动关闭 fused AdamW，模型结构不变。
