@@ -7,8 +7,8 @@ PyTorch 的 CUDA 与 ROCm wheel 来自不同索引，而这两种机器在 Pytho
 Windows 平台明确使用 NVIDIA CUDA 13.0。项目通过 `sys_platform == 'win32'` 标记把 torch 与 torchvision 指向 PyTorch CUDA 13.0 索引：
 
 ```powershell
-uv sync --extra tracking
-uv run --extra tracking rops-train --config configs/pretrain.yaml
+uv sync
+uv run rops-train --config configs/pretrain.yaml
 ```
 
 不需要额外 accelerator extra，`uv.lock` 的 Windows 分支自动包含 `torch==2.14.1+cu130` 与对应 torchvision。
@@ -32,15 +32,15 @@ ROPS_PYTHON=/usr/bin/python bash tools/setup_rocm.sh
 /usr/bin/python -m rops.train --config configs/pretrain.yaml
 ```
 
-脚本只安装 ROPS 核心依赖和开发工具，不安装或替换 torch。TensorBoard 与 ModelScope 客户端属于可选 extras，也不会在镜像同步时强行安装。TensorBoard 缺失时训练继续并跳过网页指标。
+脚本只安装 ROPS 核心依赖和基础开发工具，不安装或替换 torch。TensorBoard 与 ModelScope 客户端属于完整 `dev` 依赖组，不在镜像轻量同步中强行安装。TensorBoard 缺失时训练继续并跳过网页指标。
 
 已经激活镜像虚拟环境时，也可以：
 
 ```bash
-uv sync --active --inexact
+uv sync --active --inexact --no-dev
 ```
 
-`--inexact` 防止 uv 删除环境中不属于当前项目的基础包，例如镜像预装的 torch。
+`--inexact` 防止 uv 删除环境中不属于当前项目的基础包，例如镜像预装的 torch；`--no-dev` 避免安装 TensorBoard 和魔搭客户端等开发工具。
 
 ### 从零安装 Linux PyTorch
 
@@ -62,15 +62,7 @@ uv pip install --torch-backend rocm7.2 "torch==2.14.1" "torchvision==0.29.1"
 
 ## TensorBoard 与 ModelScope 解耦
 
-```bash
-# 本地 Windows 完整训练环境
-uv sync --extra tracking
-
-# 仅在需要使用魔搭上传/下载工具时
-uv sync --extra hub
-```
-
-训练本身不依赖 ModelScope；TensorBoard 只负责网页监控。镜像同步不再因这两个可选组件阻塞核心训练。
+本地完整开发环境直接执行 `uv sync`，默认会安装 `dev` 组：TensorBoard 用于网页监控，ModelScope Hub 用于数据集传输，同时包含 pytest、Ruff 与 ty。tensorboard 与 ModelScope 都不会进入模型运行时依赖。
 
 ## 验证
 

@@ -11,7 +11,7 @@ ROPS 是一个从基础预训练开始验证“现代共享主干 + 内部隐状
 项目要求 Python 3.14，包和训练工具由 `uv` 管理：
 
 ```powershell
-uv sync --extra tracking
+uv sync
 ```
 
 Windows 由平台标记自动从 PyTorch CUDA 13.0 索引安装 torch 与 torchvision。Linux 锁文件不选择加速器版本，避免 AMD 机器被迫安装 CUDA 库；预装 ROCm PyTorch 的镜像复用现有 torch 的方法见 [`docs/amd-rocm.md`](docs/amd-rocm.md)。
@@ -22,13 +22,13 @@ Windows 由平台标记自动从 PyTorch CUDA 13.0 索引安装 torch 与 torchv
 
 ```powershell
 # 下载数据分片
-uv run --extra tracking python tools/download.py
+uv run python tools/download.py
 
 # 只准备二进制 token 缓存
-uv run --extra tracking rops-train --config configs/pretrain.yaml --prepare-only
+uv run rops-train --config configs/pretrain.yaml --prepare-only
 
 # 启动训练；TensorBoard 默认自动运行在 http://127.0.0.1:6006/
-uv run --extra tracking rops-train --config configs/pretrain.yaml
+uv run rops-train --config configs/pretrain.yaml
 ```
 
 训练入口会流式读取 Ultra-FineWeb Parquet，使用 `Qwen/Qwen3-0.6B-Base` tokenizer，缓存训练与验证 token 流，并提供混合精度、梯度累积、余弦学习率、梯度裁剪、验证、检查点保存与断点恢复。
@@ -46,8 +46,8 @@ uv run --extra tracking rops-train --config configs/pretrain.yaml
 ## 检查
 
 ```powershell
-uv run --extra tracking --extra hub ruff check .
-uv run --extra tracking --extra hub ruff format --check .
-uv run --extra tracking --extra hub ty check
-uv run --extra tracking --extra hub pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run pytest
 ```

@@ -1282,44 +1282,37 @@ dependencies = [
     { name = "torchvision", marker = "sys_platform == 'win32'" },
 ]
 
-[package.optional-dependencies]
-hub = [
-    { name = "modelscope-hub" },
-]
-tracking = [
-    { name = "tensorboard" },
-]
-
 [package.dev-dependencies]
 dev = [
     { name = "huggingface-hub" },
     { name = "ipykernel" },
+    { name = "modelscope-hub" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
+    { name = "tensorboard" },
     { name = "ty" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "modelscope-hub", marker = "extra == 'hub'", specifier = ">=0.7.2,<0.8" },
     { name = "numpy", specifier = ">=2.6.0" },
     { name = "pyarrow", specifier = ">=27.0.0" },
     { name = "pyyaml", specifier = ">=6.0.5" },
-    { name = "tensorboard", marker = "extra == 'tracking'", specifier = ">=2.22.0" },
     { name = "tokenizers", specifier = ">=1.0.1" },
     { name = "torch", marker = "sys_platform == 'win32'", specifier = ">=2.14.1,<2.15", index = "https://download.pytorch.org/whl/cu130" },
     { name = "torchvision", marker = "sys_platform == 'win32'", specifier = ">=0.29.1,<0.30", index = "https://download.pytorch.org/whl/cu130" },
 ]
-provides-extras = ["tracking", "hub"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "huggingface-hub", specifier = ">=2.8.0" },
     { name = "ipykernel", specifier = ">=7.4.0" },
+    { name = "modelscope-hub", specifier = ">=0.7.2,<0.8" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "ruff", specifier = ">=0.17.8" },
+    { name = "tensorboard", specifier = ">=2.22.0" },
     { name = "ty", specifier = ">=1.5.0" },
 ]
 

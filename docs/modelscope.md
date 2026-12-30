@@ -1,13 +1,13 @@
 # ModelScope（魔搭）数据集上传与下载
 
-ROPS 使用轻量官方客户端 [`modelscope-hub`](https://pypi.org/project/modelscope-hub/) 0.7.x。它位于独立的 `hub` extra 中，训练环境不安装它。脚本只处理 `dataset` 类型，不依赖完整的 ModelScope 训练框架。
+ROPS 使用轻量官方客户端 [`modelscope-hub`](https://pypi.org/project/modelscope-hub/) 0.7.x。它属于开发依赖组 `dev`，本地 `uv sync` 默认即可安装；镜像中的轻量训练同步不会安装它。脚本只处理 `dataset` 类型，不依赖完整的 ModelScope 训练框架。
 
 ## 登录
 
 推荐先交互登录一次：
 
 ```bash
-uv run --extra hub ms-hub login
+uv run ms-hub login
 ```
 
 也可以在当前 shell 中设置访问令牌，避免把 Token 写进命令历史或仓库：
@@ -29,7 +29,7 @@ $env:MODELSCOPE_API_TOKEN = '<token>'
 先做本地 dry-run，确认将上传哪些分片以及总大小：
 
 ```bash
-uv run --extra hub python tools/modelscope_upload.py owner/my-dataset \
+uv run python tools/modelscope_upload.py owner/my-dataset \
   --source data/raw/ultrafineweb-zh/data/ultrafineweb_zh \
   --include '*.parquet' \
   --dry-run
@@ -38,7 +38,7 @@ uv run --extra hub python tools/modelscope_upload.py owner/my-dataset \
 第一次上传时创建私有数据集并启用断点恢复缓存：
 
 ```bash
-uv run --extra hub python tools/modelscope_upload.py owner/my-dataset \
+uv run python tools/modelscope_upload.py owner/my-dataset \
   --source data/raw/ultrafineweb-zh/data/ultrafineweb_zh \
   --include '*.parquet' \
   --path-in-repo data/ultrafineweb_zh \
@@ -54,7 +54,7 @@ uv run --extra hub python tools/modelscope_upload.py owner/my-dataset \
 上传单个文件时可省略目录过滤：
 
 ```bash
-uv run --extra hub python tools/modelscope_upload.py owner/my-dataset \
+uv run python tools/modelscope_upload.py owner/my-dataset \
   --source data/raw.7z \
   --path-in-repo archives/raw.7z
 ```
@@ -64,7 +64,7 @@ uv run --extra hub python tools/modelscope_upload.py owner/my-dataset \
 公开数据集不需要 Token。默认下载到 `data/raw/<数据集名>`：
 
 ```bash
-uv run --extra hub python tools/modelscope_download.py owner/my-dataset \
+uv run python tools/modelscope_download.py owner/my-dataset \
   --revision master \
   --include '*.parquet' \
   --max-workers 8
@@ -73,7 +73,7 @@ uv run --extra hub python tools/modelscope_download.py owner/my-dataset \
 也可以明确指定目录：
 
 ```bash
-uv run --extra hub python tools/modelscope_download.py owner/my-dataset \
+uv run python tools/modelscope_download.py owner/my-dataset \
   --local-dir data/raw/ultrafineweb-zh-modelscope \
   --include 'data/ultrafineweb_zh/*.parquet'
 ```
