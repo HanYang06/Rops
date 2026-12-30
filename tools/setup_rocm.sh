@@ -3,7 +3,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PYPI_INDEX="${ROPS_PYPI_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+if [[ -n "${ROPS_PYPI_INDEX:-}" ]]; then
+  PYPI_INDEXES=("$ROPS_PYPI_INDEX")
+else
+  # 国内部分镜像会为索引页返回 200，却对 wheel 文件返回 403；官方源优先，镜像作为回退。
+  PYPI_INDEXES=(
+    "https://pypi.org/simple"
+    "https://mirrors.aliyun.com/pypi/simple/"
+    "https://pypi.tuna.tsinghua.edu.cn/simple"
+  )
+fi
 
 if [[ -n "${ROPS_PYTHON:-}" ]]; then
   TARGET_PYTHON="$ROPS_PYTHON"
@@ -18,7 +27,7 @@ else
 fi
 
 echo "目标解释器：$TARGET_PYTHON"
-echo "轻量依赖源：$PYPI_INDEX"
+printf '轻量依赖源回退顺序：%s\n' "${PYPI_INDEXES[*]}"
 
 if ! "$TARGET_PYTHON" -c 'import torch; raise SystemExit(0 if torch.version.hip is not None else 1)' >/dev/null 2>&1; then
   echo "该解释器没有 ROCm PyTorch。" >&2
@@ -27,10 +36,21 @@ if ! "$TARGET_PYTHON" -c 'import torch; raise SystemExit(0 if torch.version.hip 
   exit 1
 fi
 
+install_with_fallback() {
+  local index
+  for index in "${PYPI_INDEXES[@]}"; do
+    echo "尝试依赖源：$index"
+    if uv pip install --python "$TARGET_PYTHON" --default-index "$index" "$@"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # torch 只存在于 accelerator extras，不在项目基础依赖中。
 # 因此这里只会安装 ROPS、核心依赖和开发工具，不会下载或覆盖镜像的 torch。
-uv pip install --python "$TARGET_PYTHON" --default-index "$PYPI_INDEX" -e "$ROOT"
-uv pip install --python "$TARGET_PYTHON" --default-index "$PYPI_INDEX" \
+install_with_fallback -e "$ROOT"
+install_with_fallback \
   "pytest>=9.2.0" "pytest-cov>=7.1.0" "ruff>=0.17.8" "ty>=1.5.0"
 
 "$TARGET_PYTHON" - <<'PY'
