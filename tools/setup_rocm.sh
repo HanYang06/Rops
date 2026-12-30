@@ -25,7 +25,12 @@ if "$TARGET_PYTHON" -c 'import torch; raise SystemExit(0 if torch.version.hip is
   echo "检测到现有 ROCm PyTorch，跳过 torch 下载"
   uv pip install --python "$TARGET_PYTHON" --no-deps -e "$ROOT"
 else
-  echo "目标解释器没有 ROCm PyTorch，将由 uv 安装 $BACKEND 构建"
+  echo "目标解释器没有 ROCm PyTorch，已停止，避免误下载数 GB wheel。" >&2
+  echo "请先定位镜像中带 ROCm torch 的 Python，再用 ROPS_PYTHON=/path/to/python 重试。" >&2
+  if [[ "${ROPS_ALLOW_TORCH_INSTALL:-0}" != "1" ]]; then
+    exit 1
+  fi
+  echo "ROPS_ALLOW_TORCH_INSTALL=1，将由 uv 安装 $BACKEND 构建"
   uv pip install --python "$TARGET_PYTHON" --torch-backend "$BACKEND" -e "$ROOT"
 fi
 

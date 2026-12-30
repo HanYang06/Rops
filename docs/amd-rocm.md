@@ -20,7 +20,7 @@ bash tools/setup_rocm.sh
 
 1. 检测目标解释器能否导入 ROCm 版本的 torch。
 2. 存在时执行 `uv pip install --no-deps -e .`，并补装其余运行和开发依赖。
-3. 不存在时才显式使用 `--torch-backend rocm7.2`，不会让 `auto` 猜测。
+3. 不存在时默认停止并提示定位镜像解释器，避免误下载数 GB wheel。
 4. 最后打印 `torch.version.hip`、GPU 名称和显存，确认 ROCm 可用。
 
 如果当前环境没有激活，可显式指定镜像解释器：
@@ -47,7 +47,7 @@ uv pip install --python /opt/venv/bin/python "pytest>=9.2.0" "pytest-cov>=7.1.0"
 若目标解释器确实没有 ROCm torch，应显式指定后端，由 uv 选择官方 wheel：
 
 ```bash
-ROPS_TORCH_BACKEND=rocm7.2 bash tools/setup_rocm.sh
+ROPS_ALLOW_TORCH_INSTALL=1 ROPS_TORCH_BACKEND=rocm7.2 bash tools/setup_rocm.sh
 ```
 
 也可以直接运行 `uv pip install --torch-backend rocm7.2 -e .`。截至当前 uv 版本，`--torch-backend` 属于 `uv pip` 接口，尚不能用于 `uv sync`。项目已放宽到 Python 3.12+，因此镜像的 Python 3.12.13 可以直接使用。
