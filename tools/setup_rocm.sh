@@ -3,6 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYPI_INDEX="${ROPS_PYPI_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}"
 
 if [[ -n "${ROPS_PYTHON:-}" ]]; then
   TARGET_PYTHON="$ROPS_PYTHON"
@@ -17,6 +18,7 @@ else
 fi
 
 echo "目标解释器：$TARGET_PYTHON"
+echo "轻量依赖源：$PYPI_INDEX"
 
 if ! "$TARGET_PYTHON" -c 'import torch; raise SystemExit(0 if torch.version.hip is not None else 1)' >/dev/null 2>&1; then
   echo "该解释器没有 ROCm PyTorch。" >&2
@@ -27,8 +29,8 @@ fi
 
 # torch 只存在于 accelerator extras，不在项目基础依赖中。
 # 因此这里只会安装 ROPS、核心依赖和开发工具，不会下载或覆盖镜像的 torch。
-uv pip install --python "$TARGET_PYTHON" -e "$ROOT"
-uv pip install --python "$TARGET_PYTHON" \
+uv pip install --python "$TARGET_PYTHON" --default-index "$PYPI_INDEX" -e "$ROOT"
+uv pip install --python "$TARGET_PYTHON" --default-index "$PYPI_INDEX" \
   "pytest>=9.2.0" "pytest-cov>=7.1.0" "ruff>=0.17.8" "ty>=1.5.0"
 
 "$TARGET_PYTHON" - <<'PY'

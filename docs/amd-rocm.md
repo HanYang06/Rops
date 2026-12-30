@@ -35,6 +35,8 @@ ROPS_PYTHON=/opt/conda/bin/python bash tools/setup_rocm.sh
 
 脚本只执行 `uv pip install -e .` 和安装开发工具。因为 torch、torchvision、triton-rocm 都只存在于 accelerator extras，这条命令不会触碰镜像自带 torch。若目标解释器没有 ROCm torch，脚本会停止，不联网下载大型 wheel。
 
+镜像的 PyTorch 可能是例如 `2.12.0+git...+rocm7.2` 这样的构建，版本号无需等于锁文件里的 `2.14.1+rocm7.2`；脚本只检查它是否为 ROCm 构建。轻量依赖默认从清华 PyPI 镜像安装，以避开某些阿里云镜像对 wheel 返回的 403。需要切换时使用 `ROPS_PYPI_INDEX=https://... bash tools/setup_rocm.sh`。
+
 已经激活镜像虚拟环境时，也可以直接让 uv 项目接口同步：
 
 ```bash
