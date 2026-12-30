@@ -2,6 +2,8 @@
 
 默认实验配置在 [`configs/pretrain.yaml`](../configs/pretrain.yaml)。它使用 Qwen3 0.6B Base 的成熟 tokenizer、Ultra-FineWeb 中文分片和 ROPS 的现代主干，默认规模约 6830 万参数，面向至少 12 GB 显存的训练机。
 
+AMD Instinct 机器不能复用 CUDA 依赖锁，请先按 [`amd-rocm.md`](amd-rocm.md) 创建 `.venv-rocm`。
+
 ## 准备数据
 
 先下载 Ultra-FineWeb 中文分片：

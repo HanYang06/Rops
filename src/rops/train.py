@@ -146,7 +146,8 @@ def _create_optimizer(
         lr=config.training.learning_rate,
         betas=(0.9, 0.95),
         eps=1e-8,
-        fused=device.type == "cuda",
+        # ROCm 对外沿用 torch.cuda API；关闭 fused 以获得更稳的跨后端兼容性。
+        fused=device.type == "cuda" and getattr(torch.version, "hip", None) is None,
     )
 
 
@@ -310,10 +311,12 @@ def train_experiment(
         )
         print(f"从 step {start_step:,} 恢复：{config.training.resume_from}", flush=True)
 
-    print(
-        f"设备 {device}"
-        + (f" ({torch.cuda.get_device_name(device)})" if device.type == "cuda" else "")
-    )
+    device_detail = ""
+    if device.type == "cuda":
+        hip_version = getattr(torch.version, "hip", None)
+        backend = f"ROCm {hip_version}" if hip_version else f"CUDA {torch.version.cuda}"
+        device_detail = f" ({torch.cuda.get_device_name(device)}, {backend})"
+    print(f"设备 {device}{device_detail}")
     print(
         f"模型 {model.num_parameters():,} 参数，{config.model.n_layer} 层，"
         f"宽度 {config.model.n_embd}，反馈步数 {config.model.feedback_steps}，"

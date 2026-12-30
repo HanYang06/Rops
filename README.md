@@ -14,7 +14,7 @@ ROPS 是一个从基础预训练开始验证“现代共享主干 + 内部隐状
 uv sync
 ```
 
-最新的 PyTorch 构建附带 CUDA 13.0；默认训练配置面向至少 12 GB 显存的 GPU。较小的设备可以用于 CPU 冒烟测试或后续推理。
+当前的 NVIDIA 环境附带 CUDA 13.0；默认训练配置面向至少 12 GB 显存的 GPU。较小的设备可以用于 CPU 冒烟测试或后续推理。AMD Instinct 训练机请使用独立的 ROCm 环境，见 [`docs/amd-rocm.md`](docs/amd-rocm.md)。
 
 ## 训练
 
